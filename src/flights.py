@@ -6,8 +6,6 @@ import os
 from opensky_api import OpenSkyApi, TokenManager
 import pandas as pd
 import numpy as np
-import os
-import sqlite3
 from sqlalchemy import create_engine, text
 
 
@@ -15,7 +13,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 
-def extractFlightData(airportIcao="EIDW", hoursBack=5, outputCsv="dublinFlightsRaw.csv"):
+def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsRaw.csv"):
     credentialsPath = os.path.join(SCRIPT_DIR, "credentials.json")
 
     outputPath = os.path.join(DATA_DIR, outputCsv)
