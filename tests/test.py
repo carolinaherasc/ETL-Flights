@@ -2,7 +2,6 @@ import os
 import unittest
 import numpy as np
 import pandas as pd
-
 from src import flights
 from src.flights import cleanData, extractFlightData, loadData, loadToDatabase, transformData
 
