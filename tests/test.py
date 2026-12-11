@@ -18,9 +18,9 @@ class TestFlightETL(unittest.TestCase):
 
         flights.SCRIPT_DIR = originalDir
 
-    def testLoadDataMissingFile(self):
-        result = loadData("non_existent_file.csv")
-        self.assertIsNone(result)
+    def testLoadDataMissingFileRaisesError(self):
+        with self.assertRaises(FileNotFoundError):
+            loadData("non_existent_file.csv")
 
     def testLoadDataValidCsv(self):
         testCSV = "temp_test_flights.csv"
@@ -347,8 +347,8 @@ class TestFlightETL(unittest.TestCase):
         self.assertEqual(airline, "Ryanair")
 
 
-def t():
-    unittest.main(argv=["ignored"], exit=False, buffer=True)
+def runTests():
+    unittest.main(argv=["ignored"], exit=False)
 
 if __name__ == "__main__":
-    t()
+    runTests()

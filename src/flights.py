@@ -19,9 +19,10 @@ def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsR
     outputPath = os.path.join(DATA_DIR, outputCsv)
 
     if not os.path.exists(credentialsPath):
-        raise FileNotFoundError(f"Missing '{credentialsPath}'. Ensure it is located in the working directory.")
+        raise FileNotFoundError(f"Missing '{credentialsPath}'. Ensure the credentials file is located in the working directory.")
 
-    print(f"Loading credentials from {credentialsPath}...")
+    os.makedirs(DATA_DIR, exist_ok=True)
+
     tokenMgr = TokenManager.from_json_file(credentialsPath)
     api = OpenSkyApi(token_manager=tokenMgr)
 
@@ -31,10 +32,6 @@ def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsR
 
     arrivals = api.get_arrivals_by_airport(airportIcao, beginTime, endTime)
     departures = api.get_departures_by_airport(airportIcao, beginTime, endTime)
-
-    totalArrivals = len(arrivals) if arrivals else 0
-    totalDepartures = len(departures) if departures else 0
-    print(f"Retrieved: {totalArrivals} arrivals and {totalDepartures} departures.")
 
     fieldNames = [
         "flightType",
@@ -86,14 +83,12 @@ def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsR
                     "destinationVertDistance": flight.estArrivalAirportVertDistance
                 })
 
-    print(f"Data saved successfully to '{outputPath}'. Total rows written: {totalArrivals + totalDepartures}")
     return outputPath
 
 
 def loadData(filePath):
     if not os.path.exists(filePath):
-        print(f"Error: File '{filePath}' not found.")
-        return None
+        raise FileNotFoundError(f"File '{filePath}' not found.")
     df = pd.read_csv(filePath)
     return df
 
@@ -219,17 +214,13 @@ def loadToDatabase(df, tableName="flights"):
             );
         """))
 
-    print("Data loaded and deduplicated in PostgreSQL.")
-
 
 if __name__ == "__main__":
-    print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Starting ETL execution")
     rawFile = extractFlightData(hoursBack=2)
     rawDf = loadData(rawFile)
 
-    if rawDf is not None and not rawDf.empty:
+    if not rawDf.empty:
         cleanDf = cleanData(rawDf)
-        transformDf = transformData(cleanDf)
-        loadToDatabase(transformDf)
-    else:
-        print("New flights weren't found.")
+        if not cleanDf.empty:
+            transformDf = transformData(cleanDf)
+            loadToDatabase(transformDf)
