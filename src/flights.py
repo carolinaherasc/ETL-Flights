@@ -8,12 +8,64 @@ import pandas as pd
 import numpy as np
 from sqlalchemy import create_engine, text
 
-
+# Directory path constants
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 
-def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsRaw.csv"):
+
+# ETL configuration constants
+AIRPORT="EIDW"
+HOURS_BACK=2
+DUBLIN_AIRLINES = {
+    "RYR": "Ryanair",
+    "EIN": "Aer Lingus",
+    "REA": "Emerald Airlines",
+    "EZY": "easyJet",
+    "BAW": "British Airways",
+    "AFR": "Air France",
+    "AAL": "American Airlines",
+    "BCS": "European Air Transport / DHL",
+    "CFE": "BA CityFlyer",
+    "CHH": "Hainan Airlines",
+    "DAL": "Delta Air Lines",
+    "DLH": "Lufthansa",
+    "EAI": "Emerald Airlines",
+    "ETD": "Etihad Airways",
+    "FDX": "FedEx Express",
+    "FPO": "ASL Airlines France",
+    "IBS": "Iberia Express",
+    "KLM": "KLM Royal Dutch Airlines",
+    "LGL": "Luxair",
+    "LHX": "Lufthansa Cargo",
+    "MSR": "EgyptAir",
+    "NJE": "NetJets Europe",
+    "QTR": "Qatar Airways",
+    "SAS": "Scandinavian Airlines",
+    "SWR": "Swiss International Air Lines",
+    "THY": "Turkish Airlines",
+    "TVF": "Transavia France",
+    "UAE": "Emirates",
+    "UAL": "United Airlines",
+    "UPS": "UPS Airlines"
+}
+RAW_CSV = "dublinFlightsRaw.csv"
+
+
+
+def extractFlightData(airportIcao=AIRPORT, hoursBack=HOURS_BACK, outputCsv=RAW_CSV):
+    """Extracts arrivals and departures from OpenSky API and save raw records to CSV.
+    Parameters:
+        airportIcao (str): ICAO code of the target airport (Dublin).
+        hoursBack (int): Look back time window in hours from the current time.
+        outputCsv (str): Filename for the raw CSV output saved inside DATA_DIR.
+
+    Returns:
+        str: File path to the generated raw CSV file.
+
+    Raises:
+        FileNotFoundError: If credentials.json is not found in SCRIPT_DIR.
+    """
     credentialsPath = os.path.join(SCRIPT_DIR, "credentials.json")
 
     outputPath = os.path.join(DATA_DIR, outputCsv)
@@ -51,48 +103,55 @@ def extractFlightData(airportIcao="EIDW", hoursBack=2, outputCsv="dublinFlightsR
         writer = csv.DictWriter(csvFile, fieldnames=fieldNames)
         writer.writeheader()
 
-        if arrivals:
-            for flight in arrivals:
-                writer.writerow({
-                    "flightType": "Arrival",
-                    "callsign": flight.callsign,
-                    "icao24": flight.icao24,
-                    "originAirport": flight.estDepartureAirport,
-                    "destinationAirport": flight.estArrivalAirport,
-                    "departureUnix": flight.firstSeen,
-                    "arrivalUnix": flight.lastSeen,
-                    "originHorizDistance": flight.estDepartureAirportHorizDistance,
-                    "originVertDistance": flight.estDepartureAirportVertDistance,
-                    "destinationHorizDistance": flight.estArrivalAirportHorizDistance,
-                    "destinationVertDistance": flight.estArrivalAirportVertDistance
-                })
-
-        if departures:
-            for flight in departures:
-                writer.writerow({
-                    "flightType": "Departure",
-                    "callsign": flight.callsign,
-                    "icao24": flight.icao24,
-                    "originAirport": flight.estDepartureAirport,
-                    "destinationAirport": flight.estArrivalAirport,
-                    "departureUnix": flight.firstSeen,
-                    "arrivalUnix": flight.lastSeen,
-                    "originHorizDistance": flight.estDepartureAirportHorizDistance,
-                    "originVertDistance": flight.estDepartureAirportVertDistance,
-                    "destinationHorizDistance": flight.estArrivalAirportHorizDistance,
-                    "destinationVertDistance": flight.estArrivalAirportVertDistance
-                })
+        for flightType, flights in [("Arrival", arrivals), ("Departure", departures)]:
+            if flights:
+                for flight in flights:
+                    writer.writerow({
+                        "flightType": flightType,
+                        "callsign": flight.callsign,
+                        "icao24": flight.icao24,
+                        "originAirport": flight.estDepartureAirport,
+                        "destinationAirport": flight.estArrivalAirport,
+                        "departureUnix": flight.firstSeen,
+                        "arrivalUnix": flight.lastSeen,
+                        "originHorizDistance": flight.estDepartureAirportHorizDistance,
+                        "originVertDistance": flight.estDepartureAirportVertDistance,
+                        "destinationHorizDistance": flight.estArrivalAirportHorizDistance,
+                        "destinationVertDistance": flight.estArrivalAirportVertDistance
+                    })
 
     return outputPath
 
 
+
 def loadData(filePath):
+    """Loads raw flight records from a CSV file into a DataFrame.
+
+    Parameters:
+        filePath (str): Path to the raw CSV file to read.
+
+    Returns:
+        pd.DataFrame: DataFrame containing the raw flight data.
+
+    Raises:
+        FileNotFoundError: If the specified CSV file does not exist.
+    """
     if not os.path.exists(filePath):
         raise FileNotFoundError(f"File '{filePath}' not found.")
     df = pd.read_csv(filePath)
     return df
 
+
+
 def cleanData(df):
+    """Cleans raw flight records.
+
+    Parameters:
+        df (DataFrame): Raw flight DataFrame.
+
+    Returns:
+        DataFrame: Cleaned DataFrame
+    """
     #Remove duplicates
     df = df.drop_duplicates()
 
@@ -117,14 +176,22 @@ def cleanData(df):
 
     return df
 
+
+
 def transformData(df):
+    """Enriches cleaned flight records
+
+    Parameters:
+        df (DataFrame): Cleaned flight DataFrame.
+
+    Returns:
+        DataFrame: Transformed DataFrame ready for PostgreSQL ingestion.
+    """
     #Dates and Times
     df["departureTime"] = pd.to_datetime(df["departureUnix"], unit='s')
     df["arrivalTime"] = pd.to_datetime(df["arrivalUnix"], unit='s')
-    df["arrivalHour"] = df["arrivalTime"].dt.hour
     df["departureHour"] = df["departureTime"].dt.hour
     df["dayOfWeek"] = df["arrivalTime"].dt.day_name()
-    df["month"] = df["arrivalTime"].dt.month_name()
 
     #Identifying weekend flights (Saturday = 5, Sunday = 6)
     df["isWeekend"] = np.where(df["arrivalTime"].dt.day_of_week >= 5, "Weekend", "Weekday")
@@ -153,39 +220,7 @@ def transformData(df):
     df["airlineCode"] = df["callsign"].str[:3]
 
     #Map codes to the actual airline names
-    dublinAirlines = {
-        "RYR": "Ryanair",
-        "EIN": "Aer Lingus",
-        "REA": "Emerald Airlines",
-        "EZY": "easyJet",
-        "BAW": "British Airways",
-        "AFR": "Air France",
-        "AAL": "American Airlines",
-        "BCS": "European Air Transport / DHL",
-        "CFE": "BA CityFlyer",
-        "CHH": "Hainan Airlines",
-        "DAL": "Delta Air Lines",
-        "DLH": "Lufthansa",
-        "EAI": "Emerald Airlines",
-        "ETD": "Etihad Airways",
-        "FDX": "FedEx Express",
-        "FPO": "ASL Airlines France",
-        "IBS": "Iberia Express",
-        "KLM": "KLM Royal Dutch Airlines",
-        "LGL": "Luxair",
-        "LHX": "Lufthansa Cargo",
-        "MSR": "EgyptAir",
-        "NJE": "NetJets Europe",
-        "QTR": "Qatar Airways",
-        "SAS": "Scandinavian Airlines",
-        "SWR": "Swiss International Air Lines",
-        "THY": "Turkish Airlines",
-        "TVF": "Transavia France",
-        "UAE": "Emirates",
-        "UAL": "United Airlines",
-        "UPS": "UPS Airlines"
-    }
-    df["airlineName"] = df["airlineCode"].map(dublinAirlines).fillna("Other/Unknown")
+    df["airlineName"] = df["airlineCode"].map(DUBLIN_AIRLINES).fillna("Other/Unknown")
 
     finalCols = [
         "flightType", "callsign", "airlineName", "icao24",
@@ -198,7 +233,14 @@ def transformData(df):
     return df[finalCols]
 
 
+
 def loadToDatabase(df, tableName="flights"):
+    """Appends transformed flight records to PostgreSQL and checks for deduplication.
+
+    Parameters:
+        df (pd.DataFrame): Transformed flight DataFrame matching the database schema.
+        tableName (str): Target PostgreSQL table named "flights".
+    """
     db_url = "postgresql+psycopg2://postgres:carolina@localhost:5432/dublin_flights"
     engine = create_engine(db_url)
 
@@ -215,8 +257,9 @@ def loadToDatabase(df, tableName="flights"):
         """))
 
 
+
 if __name__ == "__main__":
-    rawFile = extractFlightData(hoursBack=2)
+    rawFile = extractFlightData(hoursBack=HOURS_BACK)
     rawDf = loadData(rawFile)
 
     if not rawDf.empty:

@@ -9,6 +9,7 @@ from src.flights import cleanData, extractFlightData, loadData, loadToDatabase, 
 
 
 class TestFlightETL(unittest.TestCase):
+    #Test data extraction: missing credentials raises FileNotFoundError
     def testMissingCredentialsRaisesError(self):
         originalDir = flights.SCRIPT_DIR
         flights.SCRIPT_DIR = "/non_existent_folder"
@@ -18,10 +19,12 @@ class TestFlightETL(unittest.TestCase):
 
         flights.SCRIPT_DIR = originalDir
 
+    #Test CSV loading: missing file raises FileNotFoundError
     def testLoadDataMissingFileRaisesError(self):
         with self.assertRaises(FileNotFoundError):
             loadData("non_existent_file.csv")
 
+    #Test CSV loading: valid CSV file loads into DataFrame
     def testLoadDataValidCsv(self):
         testCSV = "temp_test_flights.csv"
         with open(testCSV, mode="w", encoding="utf-8") as f:
@@ -34,7 +37,7 @@ class TestFlightETL(unittest.TestCase):
         self.assertEqual(len(df), 1)
         self.assertEqual(df.iloc[0]["callsign"], "RYR123")
 
-    # Test data cleaning: duplicates and whitespace
+    #Test data cleaning: duplicates and whitespaces
     def testCleanDataRemovesDuplicates(self):
         dfRaw = pd.DataFrame([
             {
@@ -346,7 +349,7 @@ class TestFlightETL(unittest.TestCase):
         self.assertEqual(rowCount, 1)
         self.assertEqual(airline, "Ryanair")
 
-
+#Executes tests
 def runTests():
     unittest.main(argv=["ignored"], exit=False)
 
