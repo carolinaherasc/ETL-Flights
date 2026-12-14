@@ -1,5 +1,3 @@
-# https://openskynetwork.github.io/opensky-api/python.html
-
 import time
 import csv
 import os
@@ -241,6 +239,7 @@ def loadToDatabase(df, tableName="flights"):
         df (pd.DataFrame): Transformed flight DataFrame matching the database schema.
         tableName (str): Target PostgreSQL table named "flights".
     """
+    # Written with AI help
     db_url = "postgresql+psycopg2://postgres:carolina@localhost:5432/dublin_flights"
     engine = create_engine(db_url)
 

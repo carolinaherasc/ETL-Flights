@@ -42,4 +42,6 @@ jobs:
           printf '%s\n' "$GCE_SSH_KEY" > ~/.ssh/gce_key
           chmod 600 ~/.ssh/gce_key
           ssh -f -N -o StrictHostKeyChecking=no -i ~/.ssh/gce_key -L 5432:localhost:5432 "${{ secrets.GCE_USER }}@${{ secrets.GCE_IP }}"
-          python src/flights.py
+          python src/flights.py          
+
+# Written with AI help
